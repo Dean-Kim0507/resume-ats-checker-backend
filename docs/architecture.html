@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Resume Optimizer — Architecture</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0c0e13;
+    --surface: #12151c;
+    --surface2: #181c26;
+    --border: #1f2435;
+    --border2: #2a3048;
+    --text: #dde2f0;
+    --muted: #5d6680;
+    --faint: #2e3450;
+
+    --c-react: #61dafb;
+    --c-node: #86efac;
+    --c-gql: #e040fb;
+    --c-claude: #f5a623;
+    --c-ts: #60a5fa;
+    --c-hex: #a78bfa;
+
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    padding: 52px 48px 80px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  /* ── Header ── */
+  .hdr {
+    margin-bottom: 60px;
+  }
+  .hdr-eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+  .hdr h1 {
+    font-size: 30px;
+    font-weight: 600;
+    letter-spacing: -0.5px;
+    color: var(--text);
+    margin-bottom: 10px;
+  }
+  .hdr p {
+    font-size: 15px;
+    color: var(--muted);
+    font-weight: 300;
+    max-width: 540px;
+    line-height: 1.6;
+  }
+
+  /* ── Tech stack row ── */
+  .tech-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 64px;
+  }
+  .tech-badge {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 7px 14px;
+    border-radius: 6px;
+    border: 1px solid;
+  }
+  .tech-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+
+  /* ── Section label ── */
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 24px;
+  }
+
+  /* ── Flow map ── */
+  .flow {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin-bottom: 64px;
+  }
+
+  .flow-row {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  /* vertical connector between rows */
+  .flow-vconn {
+    display: flex;
+    align-items: center;
+    padding: 0 0 0 32px;
+    height: 36px;
+  }
+  .flow-vline {
+    width: 1px;
+    height: 100%;
+    background: var(--border2);
+    position: relative;
+  }
+  .flow-vline::after {
+    content: '';
+    position: absolute;
+    bottom: -4px;
+    left: -3px;
+    width: 7px;
+    height: 7px;
+    border-right: 1px solid var(--border2);
+    border-bottom: 1px solid var(--border2);
+    transform: rotate(45deg);
+  }
+
+  .flow-node {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 200px;
+    flex-shrink: 0;
+    transition: border-color 0.2s;
+  }
+  .flow-node:hover { border-color: var(--border2); }
+
+  .flow-node-tag {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+  .flow-node-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.3;
+  }
+  .flow-node-sub {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 300;
+    line-height: 1.5;
+    margin-top: 2px;
+  }
+
+  /* horizontal arrow between nodes */
+  .flow-harrow {
+    display: flex;
+    align-items: center;
+    padding: 0 4px;
+    flex-shrink: 0;
+  }
+  .flow-harrow svg { display: block; }
+
+  /* branch container */
+  .flow-branch {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+  }
+  .flow-branch-inner {
+    display: flex;
+    align-items: center;
+    gap: 0;
+  }
+  .flow-branch-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--faint);
+    padding: 2px 10px 2px 0;
+    white-space: nowrap;
+    flex-shrink: 0;
+    width: 30px;
+  }
+
+  /* Claude node accent */
+  .flow-node.claude {
+    border-color: rgba(245,166,35,0.3);
+    background: rgba(245,166,35,0.05);
+  }
+  .flow-node.claude:hover { border-color: rgba(245,166,35,0.5); }
+
+  /* user node */
+  .flow-node.user {
+    border-color: rgba(96,165,250,0.25);
+    background: rgba(96,165,250,0.04);
+  }
+
+  /* output node */
+  .flow-node.output {
+    border-color: rgba(134,239,172,0.2);
+    background: rgba(134,239,172,0.04);
+  }
+
+  /* wide node */
+  .flow-node.wide { min-width: 260px; }
+
+  /* ── Divider ── */
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 0 0 48px;
+  }
+
+  /* ── Notes grid ── */
+  .notes-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+  }
+  .note-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+  }
+  .note-card-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .note-card ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .note-card li {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 300;
+    line-height: 1.5;
+    padding-left: 12px;
+    position: relative;
+  }
+  .note-card li::before {
+    content: '—';
+    position: absolute;
+    left: 0;
+    color: var(--faint);
+    font-size: 10px;
+  }
+
+  /* ── Footer ── */
+  .footer {
+    margin-top: 64px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .footer span {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--faint);
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="hdr">
+  <div class="hdr-eyebrow">Project Architecture</div>
+  <h1>Resume Optimizer</h1>
+  <p>AI-powered ATS resume optimizer — upload a resume, paste a job description, get a tailored resume and cover letter back.</p>
+</div>
+
+<!-- Tech Stack -->
+<div class="section-label">Tech Stack</div>
+<div class="tech-row">
+  <div class="tech-badge" style="color:var(--c-react); border-color:rgba(97,218,251,0.25); background:rgba(97,218,251,0.05);">
+    <div class="tech-dot" style="background:var(--c-react)"></div>React + TypeScript
+  </div>
+  <div class="tech-badge" style="color:var(--c-node); border-color:rgba(134,239,172,0.25); background:rgba(134,239,172,0.05);">
+    <div class="tech-dot" style="background:var(--c-node)"></div>Node.js + Express
+  </div>
+  <div class="tech-badge" style="color:var(--c-gql); border-color:rgba(224,64,251,0.25); background:rgba(224,64,251,0.05);">
+    <div class="tech-dot" style="background:var(--c-gql)"></div>GraphQL + Apollo
+  </div>
+  <div class="tech-badge" style="color:var(--c-claude); border-color:rgba(245,166,35,0.25); background:rgba(245,166,35,0.05);">
+    <div class="tech-dot" style="background:var(--c-claude)"></div>Claude API (Anthropic)
+  </div>
+  <div class="tech-badge" style="color:var(--c-hex); border-color:rgba(167,139,250,0.25); background:rgba(167,139,250,0.05);">
+    <div class="tech-dot" style="background:var(--c-hex)"></div>Hexagonal Architecture
+  </div>
+  <div class="tech-badge" style="color:var(--c-ts); border-color:rgba(96,165,250,0.25); background:rgba(96,165,250,0.05);">
+    <div class="tech-dot" style="background:var(--c-ts)"></div>TypeScript (end-to-end)
+  </div>
+</div>
+
+<!-- Flow Map -->
+<div class="section-label">User &amp; System Flow</div>
+<div class="flow">
+
+  <!-- Row 1: User uploads -->
+  <div class="flow-row">
+    <div class="flow-node user">
+      <div class="flow-node-tag" style="color:var(--c-ts)">User action</div>
+      <div class="flow-node-title">Upload resume + paste job description</div>
+      <div class="flow-node-sub">PDF or DOCX · any job posting</div>
+    </div>
+    <div class="flow-harrow">
+      <svg width="40" height="2"><line x1="0" y1="1" x2="33" y2="1" stroke="#2a3048" stroke-width="1"/><polygon points="33,0 40,1 33,2" fill="#2a3048"/></svg>
+    </div>
+    <div class="flow-node">
+      <div class="flow-node-tag" style="color:var(--c-node)">Backend</div>
+      <div class="flow-node-title">Extract text from file</div>
+      <div class="flow-node-sub">pdf-parse / mammoth · plain text out</div>
+    </div>
+    <div class="flow-harrow">
+      <svg width="40" height="2"><line x1="0" y1="1" x2="33" y2="1" stroke="#2a3048" stroke-width="1"/><polygon points="33,0 40,1 33,2" fill="#2a3048"/></svg>
+    </div>
+    <div class="flow-node">
+      <div class="flow-node-tag" style="color:var(--c-gql)">GraphQL</div>
+      <div class="flow-node-title">mutation uploadResume</div>
+      <div class="flow-node-sub">stores resume text · returns resumeId</div>
+    </div>
+  </div>
+
+  <div class="flow-vconn"><div class="flow-vline"></div></div>
+
+  <!-- Row 2: Duplicate check -->
+  <div class="flow-row">
+    <div class="flow-node">
+      <div class="flow-node-tag" style="color:var(--c-gql)">GraphQL</div>
+      <div class="flow-node-title">query checkDuplicate</div>
+      <div class="flow-node-sub">company + job title already applied?</div>
+    </div>
+    <div class="flow-harrow">
+      <svg width="40" height="2"><line x1="0" y1="1" x2="33" y2="1" stroke="#2a3048" stroke-width="1"/><polygon points="33,0 40,1 33,2" fill="#2a3048"/></svg>
+    </div>
+    <div class="flow-node user">
+      <div class="flow-node-tag" style="color:var(--c-ts)">User decision</div>
+      <div class="flow-node-title">Duplicate found?</div>
+      <div class="flow-node-sub">skip · or confirm overwrite</div>
+    </div>
+  </div>
+
+  <div class="flow-vconn"><div class="flow-vline"></div></div>
+
+  <!-- Row 3: Core Claude calls (branching) -->
+  <div class="flow-row">
+    <div class="flow-node wide">
+      <div class="flow-node-tag" style="color:var(--c-gql)">GraphQL</div>
+      <div class="flow-node-title">mutation analyzeResume</div>
+      <div class="flow-node-sub">single call · orchestrates 3 Claude calls sequentially</div>
+    </div>
+    <div class="flow-harrow">
+      <svg width="40" height="2"><line x1="0" y1="1" x2="33" y2="1" stroke="#2a3048" stroke-width="1"/><polygon points="33,0 40,1 33,2" fill="#2a3048"/></svg>
+    </div>
+    <div class="flow-branch">
+      <div class="flow-branch-inner">
+        <div class="flow-branch-label" style="color:var(--c-claude); font-weight:700;">①</div>
+        <div class="flow-node claude" style="flex:1;">
+          <div class="flow-node-tag" style="color:var(--c-claude)">Claude API</div>
+          <div class="flow-node-title">Analyze job description</div>
+          <div class="flow-node-sub">extract top keywords · tone · must-haves · company name</div>
+        </div>
+      </div>
+      <div class="flow-branch-inner">
+        <div class="flow-branch-label" style="color:var(--c-claude); font-weight:700;">②</div>
+        <div class="flow-node claude" style="flex:1;">
+          <div class="flow-node-tag" style="color:var(--c-claude)">Claude API</div>
+          <div class="flow-node-title">Rewrite resume</div>
+          <div class="flow-node-sub">mirror JD keywords · preserve hard-locked fields · ATS-safe format</div>
+        </div>
+      </div>
+      <div class="flow-branch-inner">
+        <div class="flow-branch-label" style="color:var(--c-claude); font-weight:700;">③</div>
+        <div class="flow-node claude" style="flex:1;">
+          <div class="flow-node-tag" style="color:var(--c-claude)">Claude API</div>
+          <div class="flow-node-title">Rewrite cover letter</div>
+          <div class="flow-node-sub">open with exact job title · 3 paragraphs · one page max</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="flow-vconn"><div class="flow-vline"></div></div>
+
+  <!-- Row 4: Generate document -->
+  <div class="flow-row">
+    <div class="flow-node">
+      <div class="flow-node-tag" style="color:var(--c-gql)">GraphQL</div>
+      <div class="flow-node-title">mutation generateDocument</div>
+      <div class="flow-node-sub">build DOCX · convert to PDF · delete DOCX</div>
+    </div>
+    <div class="flow-harrow">
+      <svg width="40" height="2"><line x1="0" y1="1" x2="33" y2="1" stroke="#2a3048" stroke-width="1"/><polygon points="33,0 40,1 33,2" fill="#2a3048"/></svg>
+    </div>
+    <div class="flow-node output">
+      <div class="flow-node-tag" style="color:var(--c-node)">Output</div>
+      <div class="flow-node-title">Resume.pdf + CoverLetter.pdf</div>
+      <div class="flow-node-sub">download links returned · hardLockWarnings included</div>
+    </div>
+  </div>
+
+  <div class="flow-vconn"><div class="flow-vline"></div></div>
+
+  <!-- Row 5: ATS Score (opt-in) -->
+  <div class="flow-row">
+    <div class="flow-node user">
+      <div class="flow-node-tag" style="color:var(--c-ts)">User action (opt-in)</div>
+      <div class="flow-node-title">Request ATS scorecard</div>
+      <div class="flow-node-sub">user triggers manually · not automatic</div>
+    </div>
+    <div class="flow-harrow">
+      <svg width="40" height="2"><line x1="0" y1="1" x2="33" y2="1" stroke="#2a3048" stroke-width="1"/><polygon points="33,0 40,1 33,2" fill="#2a3048"/></svg>
+    </div>
+    <div class="flow-node claude">
+      <div class="flow-node-tag" style="color:var(--c-claude)">Claude API</div>
+      <div class="flow-node-title">Calculate ATS score</div>
+      <div class="flow-node-sub">keyword-by-keyword · Critical / Important / Supporting weights</div>
+    </div>
+    <div class="flow-harrow">
+      <svg width="40" height="2"><line x1="0" y1="1" x2="33" y2="1" stroke="#2a3048" stroke-width="1"/><polygon points="33,0 40,1 33,2" fill="#2a3048"/></svg>
+    </div>
+    <div class="flow-node output">
+      <div class="flow-node-tag" style="color:var(--c-node)">Output</div>
+      <div class="flow-node-title">Score dashboard</div>
+      <div class="flow-node-sub">base score · tailored score · missing critical keywords</div>
+    </div>
+  </div>
+
+</div>
+
+<hr class="divider"/>
+
+<!-- Notes -->
+<div class="section-label">Key design decisions</div>
+<div class="notes-grid">
+  <div class="note-card">
+    <div class="note-card-label" style="color:var(--c-claude)">Claude calls</div>
+    <ul>
+      <li>3 sequential calls inside one GraphQL mutation</li>
+      <li>Each call has its own focused prompt</li>
+      <li>Hard-locked fields (name, education, companies) never modified</li>
+      <li>No metrics or skills invented — only rephrased</li>
+    </ul>
+  </div>
+  <div class="note-card">
+    <div class="note-card-label" style="color:var(--c-gql)">GraphQL API</div>
+    <ul>
+      <li>uploadResume — file → text extraction</li>
+      <li>analyzeResume — core mutation, Steps 4→6</li>
+      <li>generateDocument — DOCX → PDF pipeline</li>
+      <li>calculateAtsScore — opt-in only, user-triggered</li>
+    </ul>
+  </div>
+  <div class="note-card">
+    <div class="note-card-label" style="color:var(--c-hex)">Architecture</div>
+    <ul>
+      <li>Hexagonal — domain has zero external dependencies</li>
+      <li>Ports define contracts; adapters implement them</li>
+      <li>Swap Claude for any AI without touching business logic</li>
+      <li>React frontend calls GraphQL endpoint only</li>
+    </ul>
+  </div>
+</div>
+
+<!-- Footer -->
+<div class="footer">
+  <span>resume-optimizer · React + TypeScript · Node.js · GraphQL · Claude API · Hexagonal Architecture</span>
+  <span>architecture.html</span>
+</div>
+
+</body>
+</html>
